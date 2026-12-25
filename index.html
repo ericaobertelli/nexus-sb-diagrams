@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus SB: Built Environment Mixer</title>
+<meta name="claude:search" content="An interactive network map linking Santa Barbara nonprofits, funders and public agencies to the interests they share, such as housing, downtown and State Street. Tap a group or an interest to light up its connections and see which groups overlap most. Drawn as a circular infographic with colored curved links, in the spirit of an information-design poster.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#151515,#f2f2f2);--mute:light-dark(#6b6b6b,#a4a4a4);--line:light-dark(#e6e6e6,#2c2e30);--card:light-dark(#f5f5f3,#1c1e20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:clamp(36px,6vw,68px);line-height:1.05;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;margin:0 0 12px}
+p{margin:0 0 12px}.lede{font-size:clamp(19px,2.2vw,24px);font-weight:700;margin:4px 0 8px}.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:end;margin-bottom:8px}
+.stats{display:flex;flex-wrap:wrap;gap:22px}
+.stat b{display:block;font-size:36px;line-height:1}.stat span{font-size:13px;color:var(--mute)}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="top">
+<div>
+<h1>Nexus SB: Built Environment Mixer</h1>
+<p class="lede">Housing is the common thread: it links more groups than any other interest.</p>
+<p class="mute">Each curve joins a group (outer ring) to an interest it works on (colored circles, sized by number of groups). Hover or tap any interest to highlight its organizations.</p>
+</div>
+<div class="stats" id="stats"></div>
+</section>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+svg#map{width:min(calc(100vw - 32px),1600px);margin-left:50%;transform:translateX(-50%);height:auto;display:block;touch-action:manipulation}
+#map text{font-size:22px;fill:var(--ink)}
+#map .on .lbl{font-weight:700}
+#map .lbl{cursor:pointer}
+#map .edge{fill:none;stroke-width:2;opacity:.55;transition:opacity .2s}
+#map .dim .edge{opacity:.05}#map .dim .edge.on{opacity:.95;stroke-width:3.4}
+#map .node{cursor:pointer;transition:opacity .2s}
+#map .dim .node{opacity:.18}#map .dim .node.on{opacity:1}
+#map .hub text{font-weight:700;fill:#fff;pointer-events:none}
+.panel{background:var(--card);padding:18px;border-radius:6px}
+.panel ol{columns:2 240px}
+.panel h3{margin:0 0 4px;font-size:20px;line-height:1.2}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.tag{font-size:13px;padding:3px 9px;border-radius:99px;color:#fff;font-weight:600}
+.panel ol{margin:0;padding-left:20px}.panel li{margin:3px 0}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mute);margin:10px 0 0}
+.key i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:middle;background:var(--ink)}
+button.reset{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer;margin-top:12px}
+button.reset:focus-visible,#map .node:focus-visible{outline:2px solid #e8251a;outline-offset:2px}
+</style>
+<section class="wrap">
+<figure style="margin:0">
+<svg id="map" viewBox="0 0 2700 2700" role="img" aria-label="Network map: 50 groups on an outer ring connected by curves to 13 shared interests in the middle; housing has the most connections."></svg>
+<div class="key"><span><i style="border-radius:50%"></i>Nonprofit</span><span><i style="transform:rotate(45deg);width:9px;height:9px"></i>Funder / convener</span><span><i style="width:0;height:0;background:none;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:11px solid var(--ink)"></i>Business &amp; industry</span><span><i></i>Public agency / jurisdiction</span><span>Circle size = number of connected groups</span></div>
+</figure>
+<aside class="panel" id="panel" aria-live="polite"></aside>
+<p class="note">Sources: interests are tagged from each group’s mission statement and public information gathered for the outreach list. If we have missed or mislabeled a connection, please let us know at executivedirector@aiasb.com so that we can update the diagram.</p>
+</section>
+
+<style>
+.note{font-size:14px;border-left:4px solid var(--ink);padding:10px 14px;margin:18px 0 0;background:var(--card)}
+.collab{margin-top:48px;border-top:1px solid var(--line);padding-top:28px}
+.collab h2{font-size:clamp(26px,3.4vw,40px);line-height:1.1;margin:0 0 8px}
+svg#map2{width:min(calc(100vw - 32px),1600px);margin-left:50%;transform:translateX(-50%);height:auto;display:block;touch-action:manipulation}
+#map2 text{font-size:22px;fill:var(--ink)}
+#map2 .e{fill:none;stroke-width:3;opacity:.7;transition:opacity .2s}
+#map2 .dim .e{opacity:.06}#map2 .dim .e.on{opacity:1;stroke-width:5}
+#map2 .n{cursor:pointer;transition:opacity .2s}#map2 .dim .n{opacity:.2}#map2 .dim .n.on{opacity:1}
+#map2 .on .lbl{font-weight:700}
+#map2 .lone text{fill:var(--mute)}
+.key2{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--mute);margin:10px 0 0}
+.key2 i{display:inline-block;width:22px;height:4px;margin-right:6px;vertical-align:middle}
+#panel2 li span{color:var(--mute)}
+</style>
+<section class="collab">
+<h2>Who already works together</h2>
+<p class="lede" id="collabLede"></p>
+<p class="mute">Each line is a documented partnership: a joint program or event, funding, shared board or staff, or a policy coalition. Groups in gray have no partnership on record yet. Those are the introductions the mixer can make. Hover or tap a group to see its partners.</p>
+<figure style="margin:0">
+<svg id="map2" viewBox="0 0 2560 2560" role="img" aria-label="Network of documented collaborations between the groups; gray groups have no recorded partnerships yet."></svg>
+<div class="key2"><span><i style="background:#1f5fbf"></i>Joint program or event</span><span><i style="background:#2e9e48"></i>Funding</span><span><i style="background:#e0b100"></i>Shared board or staff</span><span><i style="background:#d6197a"></i>Policy coalition</span><span>Dot size = number of partners</span></div>
+</figure>
+<aside class="panel" id="panel2" aria-live="polite" style="margin-top:20px"></aside>
+<p class="note">Sources: partnerships come from public records found while building the outreach list, such as news releases, annual reports, event listings and partner pages. Many collaborations never make the news, so this map is a starting set, not a complete record. If we are missing a connection, please let us know at executivedirector@aiasb.com so that we can update the diagram.</p>
+</section>
+
+<style>
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;margin-top:40px;border-top:1px solid var(--line);padding-top:28px}
+@media(max-width:760px){.lower{grid-template-columns:minmax(0,1fr)}}
+.bar{display:grid;grid-template-columns:150px minmax(0,1fr) 28px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bar div{height:14px;border-radius:2px}.bar b{text-align:right}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;font-size:14px;padding:7px 0;border-bottom:1px solid var(--line)}
+.pair span{color:var(--mute);font-size:13px}
+</style>
+<section class="lower">
+<div><h2>Groups per interest</h2><div id="bars"></div></div>
+<div><h2>Closest matches: pairs sharing the most interests</h2><div id="pairs"></div>
+</div>
+</section>
+</main>
+
+<script>
+{
+const I={
+housing:["Housing & affordability","#e8251a"],homeless:["Homelessness services","#f28c28"],built:["Architecture & design","#1f5fbf"],
+pres:["Historic preservation","#8a5a2b"],land:["Planning & land use","#5b3fa8"],state:["State Street","#d6197a"],down:["Downtown vitality","#e0b100"],
+mob:["Mobility & safe streets","#0aa3a3"],green:["Greening, creeks & climate","#2e9e48"],health:["Community health","#00a0e0"],
+arts:["Arts & culture","#b04fd6"],fund:["Funding & convening","#7a7a7a"],civic:["Civic engagement","#2b3a55"]};
+const G=[
+["AIA Santa Barbara","n",["built","land","housing","state","down","civic","pres","green"]],
+["AIA SB Committee on the Environment","n",["green","built"]],["Central Coast Green Building Council","n",["green","built","civic"]],["Passive House California","n",["green","built","housing"]],["APA Central Coast Section","n",["land","built","housing"]],
+["Friends of State Street","n",["state", "down", "green", "arts", "mob"]],["Downtown SB Improvement Assn.","n",["down", "state", "arts"]],
+["MOVE SB County","n",["mob", "health", "down", "state", "green"]],["Strong Towns SB","n",["land", "state", "housing", "mob", "down"]],
+["SB Botanic Garden","n",["green", "state"]],["Community Environmental Council","n",["green", "health", "down", "built", "civic"]],
+["SB Urban Creeks Council","n",["green", "land", "civic"]],["SB Beautiful","n",["built", "green", "arts"]],
+["SBCAST","n",["arts", "down", "housing"]],["Architectural Foundation of SB","n",["built", "pres", "housing", "arts"]],
+["Pearl Chase Society","n",["pres", "built", "land", "green"]],["SB Trust for Historic Preservation","n",["pres", "down", "arts"]],
+["Citizens Planning Assn.","n",["land", "green", "civic"]],["Coastal Housing Coalition","n",["housing", "land", "civic"]],
+["League of Women Voters SB","n",["civic", "housing"]],["CAUSE","n",["housing", "civic", "green"]],
+["Housing Trust Fund SB County","n",["housing", "fund"]],["Habitat for Humanity S. SB County","n",["housing", "down"]],
+["People’s Self-Help Housing","n",["housing"]],["SB Community Housing Corp.","n",["housing"]],
+["Partners in Housing Solutions","n",["housing", "homeless"]],["SB ACT","n",["homeless", "health", "down", "civic"]],
+["SB Neighborhood Clinics","n",["health", "homeless"]],
+["Santa Barbara Foundation","f",["fund", "housing", "civic"]],["Nonprofit Resource Network","f",["fund", "civic"]],
+["Hutton Parker Foundation","f",["fund", "down", "pres"]],["Fund for Santa Barbara","f",["fund", "civic", "green"]],
+["Women’s Fund of SB","f",["fund", "homeless", "health"]],
+["SB South Coast Chamber","b",["housing", "down", "civic"]],["SB Assn. of REALTORS","b",["housing", "land", "civic"]],["Smart Coast California","b",["land", "green"]],["SB Contractors Assn.","b",["built", "green"]],["SB Rental Property Assn.","b",["housing"]],["REACH","b",["housing", "land", "civic"]],
+["City of Santa Barbara","p",["housing", "land", "built", "state", "down", "homeless", "pres", "civic", "mob", "green"]],
+["County of Santa Barbara","p",["housing", "land", "health", "civic", "homeless"]],["City of Goleta","p",["housing", "land", "homeless"]],
+["City of Carpinteria","p",["housing", "land", "down", "green"]],["SBCAG","p",["mob", "land", "housing"]],
+["Housing Authority, City of SB","p",["housing", "homeless", "down"]],["Housing Authority, County","p",["housing", "homeless"]],
+["SB MTD","p",["mob", "state", "down", "green"]],["3C-REN energy network","p",["green","built","housing"]],["SB County Green Business Program","p",["green"]],
+["State & federal reps","p",["housing", "civic"]]];
+window.G=G;
+const SEC={h:"Host",n:"Nonprofit",f:"Funder / convener",b:"Business & industry",p:"Public agency"};
+const keys=Object.keys(I),cnt={};keys.forEach(k=>cnt[k]=G.filter(g=>g[2].includes(k)).length);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const svg=document.getElementById('map'),C=1350;
+const FS=22,rad=k=>88+3*cnt[k],gapH=18;
+// outer positions: sectors separated by gaps
+const TAU=Math.PI*2,gap=.06,step=(TAU-gap*4)/G.length;let a=-Math.PI/2+gap/2,prev=G[0][1];
+const pos0=G.map((g,i)=>{if(i&&g[1]!==prev){a+=gap;prev=g[1]}const r=a;a+=step;return r});
+// hub order by mean angle of members
+const mean=k=>{let s=0,c=0;G.forEach((g,i)=>{if(g[2].includes(k)){s+=Math.sin(pos0[i]);c+=Math.cos(pos0[i])}});return Math.atan2(s,c)};
+const order=keys.slice().sort((p,q)=>mean(p)-mean(q));
+const tot=order.reduce((t,k)=>t+2*rad(k)+gapH,0),RI=tot/TAU,maxR=Math.max(...keys.map(rad)),RO=RI+maxR+130;
+const pos=pos0.map(t=>({a:t,x:C+RO*Math.cos(t),y:C+RO*Math.sin(t)}));
+const hub={};let t=mean(order[0]);order.forEach((k,i)=>{if(i)t+=(rad(order[i-1])+rad(k)+gapH)/RI;hub[k]={x:C+RI*Math.cos(t),y:C+RI*Math.sin(t),a:t,r:rad(k)}});
+// wrap a hub name to fit its circle
+function fit(name,r){const w=r*1.7,cw=FS*.56,lines=[];let cur='';
+for(const wd of name.split(' ')){const tr=cur?cur+' '+wd:wd;if(tr.length*cw<=w)cur=tr;else{if(cur)lines.push(cur);cur=wd}}lines.push(cur);return{fs:FS,lines}}
+let edges='',nodes='',hubs='';
+G.forEach((g,i)=>g[2].forEach(k=>{const p=pos[i],h=hub[k],mx=(p.x+h.x)/2,my=(p.y+h.y)/2,cx=C+(mx-C)*.6,cy=C+(my-C)*.6,
+dx=cx-h.x,dy=cy-h.y,d=Math.hypot(dx,dy)||1,ex=h.x+dx/d*h.r,ey=h.y+dy/d*h.r;
+edges+=`<path class="edge" data-g="${i}" data-k="${k}" stroke="${I[k][1]}" d="M${p.x.toFixed(1)},${p.y.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}"/>`}));
+G.forEach((g,i)=>{const p=pos[i],deg=p.a*180/Math.PI,left=Math.cos(p.a)<0,rot=left?deg+180:deg,tx=C+(RO+30)*Math.cos(p.a),ty=C+(RO+30)*Math.sin(p.a);
+const shape=g[1]==='h'?`<circle cx="${p.x}" cy="${p.y}" r="13" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="${p.x}" cy="${p.y}" r="5" fill="currentColor"/>`:g[1]==='n'?`<circle cx="${p.x}" cy="${p.y}" r="9" fill="currentColor"/>`:g[1]==='b'?`<polygon points="${p.x},${p.y-11} ${p.x+10},${p.y+8} ${p.x-10},${p.y+8}" fill="currentColor"/>`:g[1]==='f'?`<rect x="${p.x-8}" y="${p.y-8}" width="16" height="16" fill="currentColor" transform="rotate(45 ${p.x} ${p.y})"/>`:`<rect x="${p.x-9}" y="${p.y-9}" width="18" height="18" fill="currentColor"/>`;
+nodes+=`<g class="node" data-g="${i}" tabindex="0" role="button" aria-label="${esc(g[0])}" style="color:var(--ink)">${shape}<text class="lbl" x="${tx}" y="${ty}" dy="7" text-anchor="${left?'end':'start'}" transform="rotate(${rot.toFixed(1)} ${tx} ${ty})">${esc(g[0])}</text></g>`});
+order.forEach(k=>{const h=hub[k],f=fit(I[k][0],h.r),lh=f.fs*1.1,n=f.lines.length+1,y0=h.y-(n-1)*lh/2;
+const tx=f.lines.map((l,j)=>`<tspan x="${h.x.toFixed(1)}" y="${(y0+j*lh).toFixed(1)}">${esc(l)}</tspan>`).join('')+`<tspan x="${h.x.toFixed(1)}" y="${(y0+f.lines.length*lh).toFixed(1)}" style="font-weight:400">${cnt[k]} groups</tspan>`;
+hubs+=`<g class="node hub" data-k="${k}" tabindex="0" role="button" aria-label="${esc(I[k][0])}, ${cnt[k]} groups"><circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="${h.r.toFixed(1)}" fill="${I[k][1]}" stroke="var(--bg)" stroke-width="4"/><text text-anchor="middle" dominant-baseline="middle" style="font-size:${f.fs}px">${tx}</text></g>`});
+svg.innerHTML=`<g id="all">${edges}${nodes}${hubs}</g>`;
+const all=document.getElementById('all'),panel=document.getElementById('panel');
+const shared=(i,j)=>G[i][2].filter(k=>G[j][2].includes(k));
+const tag=k=>`<span class="tag" style="background:${I[k][1]}">${esc(I[k][0])}</span>`;
+function clr(){all.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));all.querySelectorAll('.node[data-g]').forEach(n=>{n.style.color='var(--ink)';n.querySelector('.lbl').style.fill=''})}
+function home(){locked=null;all.classList.remove('dim');clr();
+panel.innerHTML=`<h3>Hover or tap an interest or group</h3><p class="mute">The map lights up its links. For a group you’ll see the others that share two or more of its interests – natural table-mates or panel partners for the mixer.</p><p><b>${G.length}</b> groups · <b>${keys.length}</b> interests · <b>${all.querySelectorAll('.edge').length}</b> links</p>`}
+function showG(i){all.classList.add('dim');clr();
+all.querySelectorAll(`[data-g="${i}"]`).forEach(e=>e.classList.add('on'));G[i][2].forEach(k=>all.querySelector(`.hub[data-k="${k}"]`).classList.add('on'));
+const m=G.map((g,j)=>[j,shared(i,j)]).filter(([j,s])=>j!==i&&s.length>=2).sort((p,q)=>q[1].length-p[1].length);
+m.forEach(([j])=>all.querySelector(`.node[data-g="${j}"]`).classList.add('on'));
+panel.innerHTML=`<p class="mute" style="margin:0">${SEC[G[i][1]]}</p><h3>${esc(G[i][0])}</h3><div class="tags">${G[i][2].map(tag).join('')}</div><b>Shares 2+ interests with</b>${m.length?`<ol>${m.map(([j,s])=>`<li>${esc(G[j][0])} <span class="mute">(${s.length})</span></li>`).join('')}</ol>`:`<p class="mute">No group shares two of its interests – connect through the single shared interest above.</p>`}<button class="reset" type="button">Show all</button>`}
+function showK(k){all.classList.add('dim');clr();
+all.querySelectorAll(`.edge[data-k="${k}"]`).forEach(e=>e.classList.add('on'));all.querySelector(`.hub[data-k="${k}"]`).classList.add('on');
+const m=G.map((g,j)=>j).filter(j=>G[j][2].includes(k));m.forEach(j=>{const n=all.querySelector(`.node[data-g="${j}"]`);n.classList.add('on');n.style.color=I[k][1];n.querySelector('.lbl').style.fill=I[k][1]});
+panel.innerHTML=`<p class="mute" style="margin:0">Interest</p><h3>${esc(I[k][0])}</h3><p>${m.length} groups</p><ol>${m.map(j=>`<li>${esc(G[j][0])} <span class="mute">· ${SEC[G[j][1]]}</span></li>`).join('')}</ol><button class="reset" type="button">Show all</button>`}
+let locked=null;
+function show(n){n.dataset.k?showK(n.dataset.k):showG(+n.dataset.g)}
+function pick(t){const n=t.closest('.node');if(!n)return home();show(n);locked=n}
+svg.addEventListener('mouseover',e=>{const n=e.target.closest('.node');if(n&&e.pointerType!=='touch')show(n)});
+svg.addEventListener('mouseleave',()=>{locked?show(locked):home()});
+svg.addEventListener('click',e=>pick(e.target));
+svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e.target)}});
+panel.addEventListener('click',e=>{if(e.target.closest('.reset'))home()});
+home();
+// stats
+const bridges=G.map((g,i)=>[i,g[2].length]).sort((p,q)=>q[1]-p[1]);
+const top=keys.slice().sort((p,q)=>cnt[q]-cnt[p]);
+document.getElementById('stats').innerHTML=[[cnt.housing,`of ${G.length} groups work on housing`],[cnt[top[1]],`share ${I[top[1]][0].toLowerCase()}`],[G.filter(g=>g[2].length>=3).length,'groups span 3+ interests (bridges)']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${esc(t)}</span></div>`).join('');
+const max=cnt[top[0]];
+document.getElementById('bars').innerHTML=top.map(k=>`<div class="bar"><span>${esc(I[k][0])}</span><div style="width:${cnt[k]/max*100}%;background:${I[k][1]}"></div><b>${cnt[k]}</b></div>`).join('');
+const P=[];for(let i=0;i<G.length;i++)for(let j=i+1;j<G.length;j++){const s=shared(i,j);if(s.length>=3)P.push([i,j,s])}
+P.sort((p,q)=>q[2].length-p[2].length);
+document.getElementById('pairs').innerHTML=P.slice(0,10).map(([i,j,s])=>`<div class="pair"><div>${esc(G[i][0])} + ${esc(G[j][0])}<br><span>${s.map(k=>esc(I[k][0])).join(', ')}</span></div><b>${s.length}</b></div>`).join('');
+}
+</script>
+<script>
+{
+const T={P:["Joint program or event","#1f5fbf"],F:["Funding","#2e9e48"],B:["Shared board or staff","#e0b100"],C:["Policy coalition","#d6197a"]};
+const E=[
+["Friends of State Street","City of Santa Barbara","P","State Street Master Plan info sessions; State Street Loop shuttle pilot"],
+["Friends of State Street","SB Botanic Garden","P","Native-plant pilot on State Street"],
+["SB Botanic Garden","City of Santa Barbara","P","Native-plant pilot on State Street"],
+["Friends of State Street","MOVE SB County","P","Master Plan session for the bike community"],
+["Friends of State Street","SB Assn. of REALTORS","P","Master Plan session for Realtors"],
+["Strong Towns SB","MOVE SB County","C","Joint State Street advocacy"],
+["Strong Towns SB","Friends of State Street","P","State Street design-team walk"],
+["AIA Santa Barbara","Coastal Housing Coalition","P","AIA/CHC candidate forums"],
+["AIA Santa Barbara","City of Santa Barbara","P","Parklet design guidance; design-review process input"],
+["AIA Santa Barbara","Passive House California","P","Co-presented a building-performance program"],
+["AIA Santa Barbara","Central Coast Green Building Council","P","Partner organizations"],
+["AIA Santa Barbara","Architectural Foundation of SB","P","Share the Acheson House on Victoria St"],
+["AIA SB Committee on the Environment","AIA Santa Barbara","B","Committee of the chapter"],
+["AIA SB Committee on the Environment","Central Coast Green Building Council","B","COTE co-chair serves on the CCGBC board"],
+["Central Coast Green Building Council","SB Botanic Garden","P","Program partner; events at the Garden"],
+["Central Coast Green Building Council","3C-REN energy network","P","Promotes 3C-REN trainings"],
+["Central Coast Green Building Council","Community Environmental Council","B","CCGBC president works at CEC"],
+["Central Coast Green Building Council","Smart Coast California","P","Coastal sustainability panel"],
+["3C-REN energy network","Passive House California","P","Passive House training in Santa Barbara"],
+["Santa Barbara Foundation","SB ACT","P","Launched the ACT on Homelessness collaborative"],
+["SB ACT","City of Santa Barbara","P","ACT on Homelessness collaborative"],
+["Women’s Fund of SB","SB ACT","F","Grant for the downtown FARO navigation center"],
+["Santa Barbara Foundation","Nonprofit Resource Network","B","SBF staff co-chairs NPRN"],
+["Fund for Santa Barbara","Nonprofit Resource Network","B","Fund staff co-chairs NPRN"],
+["Hutton Parker Foundation","Nonprofit Resource Network","P","Co-founded NPRN"],
+["Partners in Housing Solutions","Nonprofit Resource Network","B","Executive director on NPRN advisory committee"],
+["Santa Barbara Foundation","CAUSE","F","Funding partner"],
+["Fund for Santa Barbara","CAUSE","B","A former CAUSE director led the Fund"],
+["Santa Barbara Foundation","REACH","C","10,000-homes-by-2030 coalition"],
+["SB South Coast Chamber","REACH","C","10,000-homes coalition; State of the County program"],
+["SB South Coast Chamber","Santa Barbara Foundation","C","10,000-homes coalition"],
+["Hutton Parker Foundation","Housing Trust Fund SB County","F","Donor"],
+["Santa Barbara Foundation","Housing Trust Fund SB County","F","Donor"],
+["SBCAG","Housing Trust Fund SB County","F","Funder"],
+["City of Goleta","Housing Trust Fund SB County","F","Funder"],
+["County of Santa Barbara","Housing Trust Fund SB County","F","Funder (County housing department)"],
+["Housing Authority, City of SB","Housing Trust Fund SB County","B","Housing Authority executive on the HTF board"],
+["SB South Coast Chamber","Housing Trust Fund SB County","B","Chamber CEO served on the HTF board"],
+["Hutton Parker Foundation","Community Environmental Council","F","Core-support grant"],
+["Hutton Parker Foundation","SB Neighborhood Clinics","B","Foundation leader served on the SBNC board"],
+["SB Neighborhood Clinics","County of Santa Barbara","P","County contract for care of unhoused patients"],
+["Coastal Housing Coalition","SB Assn. of REALTORS","B","SBAOR policy lead on the CHC board"],
+["SB Assn. of REALTORS","Smart Coast California","B","Co-founded by SBAOR staff"],
+["SB South Coast Chamber","County of Santa Barbara","P","State of the County event"],
+["Downtown SB Improvement Assn.","City of Santa Barbara","P","Downtown improvement district"],
+["SB Trust for Historic Preservation","City of Santa Barbara","P","Presidio Joint Powers Committee"],
+["SB Beautiful","City of Santa Barbara","P","Urban forest work; Arbor Week"],
+["SB Beautiful","SB Trust for Historic Preservation","P","Beautification award for an SBTHP-led mural"],
+["SB Beautiful","Architectural Foundation of SB","P","Partner organizations"],
+["MOVE SB County","SBCAG","P","CycleMAYnia regional bike month"],
+["SB MTD","SBCAG","P","Peak-hour rail connections; Measure A projects"],
+["Housing Authority, County","City of Goleta","P","Buena Tierra supportive housing"],
+["Housing Authority, County","City of Santa Barbara","P","Buena Tierra supportive housing"],
+["Community Environmental Council","SB County Green Business Program","P","Program partner"],
+["City of Goleta","SB County Green Business Program","P","Certified green business"],
+["League of Women Voters SB","Housing Authority, City of SB","P","South Coast Housing Forum panel"],
+["League of Women Voters SB","Housing Trust Fund SB County","P","South Coast Housing Forum panel"],
+["League of Women Voters SB","CAUSE","P","South Coast Housing Forum panel"],
+["League of Women Voters SB","County of Santa Barbara","P","South Coast Housing Forum panel"],
+["League of Women Voters SB","People’s Self-Help Housing","P","Housing forum panel"],
+["League of Women Voters SB","Housing Authority, County","P","Housing forum panel"],
+["League of Women Voters SB","City of Carpinteria","P","Housing forum panel"],
+["League of Women Voters SB","City of Goleta","P","Housing forum panel"],
+["Habitat for Humanity S. SB County","Housing Authority, City of SB","P","Habitat Housing Innovation Event panel"],
+["Habitat for Humanity S. SB County","AIA Santa Barbara","P","Habitat Housing Innovation Event panel"],
+["People’s Self-Help Housing","City of Santa Barbara","F","Local Housing Trust Fund loan, Carrillo Street Apartments"],
+["People’s Self-Help Housing","City of Goleta","F","Construction financing and supportive-housing grant"],
+["People’s Self-Help Housing","County of Santa Barbara","F","County block-grant funding"],
+["People’s Self-Help Housing","State & federal reps","F","Federal NeighborWorks grant announced by Rep. Carbajal"],
+["Housing Authority, County","State & federal reps","F","National Housing Trust Fund grant announced by Rep. Carbajal"],
+["Housing Authority, City of SB","City of Santa Barbara","F","Local Housing Trust Fund loan, 15 South Hope"],
+["SB Contractors Assn.","AIA Santa Barbara","P","Co-presented Women in Construction event"],
+["SB Contractors Assn.","3C-REN energy network","P","Contractor Power Hour"],
+["AIA Santa Barbara","3C-REN energy network","P","Green building construction tour"],
+["AIA Santa Barbara","APA Central Coast Section","P","Listed AIASB partner"],
+["AIA Santa Barbara","County of Santa Barbara","P","Listed AIASB partner"],
+["Citizens Planning Assn.","SB Urban Creeks Council","P","Sponsored a creeks forum"],
+["SB Urban Creeks Council","City of Santa Barbara","B","Board member on the City Creeks Advisory Committee"],
+["Pearl Chase Society","City of Santa Barbara","F","Funded the terrace at the renovated Cabrillo Pavilion"],
+["SB Rental Property Assn.","SB Assn. of REALTORS","B","Shared board member"],
+["SB Rental Property Assn.","Housing Authority, City of SB","P","Housing Authority briefings for rental owners"],
+["City of Carpinteria","SB MTD","P","The Wave on-demand transit in Carpinteria"],
+["Community Environmental Council","CAUSE","P","Listed CEC partner"],
+["Community Environmental Council","SB Botanic Garden","P","Listed CEC partner"]];
+const names=G.map(g=>g[0]),ix=n=>{const i=names.indexOf(n);if(i<0)throw new Error('missing '+n);return i};
+const deg=names.map(()=>0);E.forEach(e=>{deg[ix(e[0])]++;deg[ix(e[1])]++});
+const svg=document.getElementById('map2'),C=1280,R=720,TAU=Math.PI*2,gap=.06,step=(TAU-gap*4)/G.length;
+let a=-Math.PI/2+gap/2,prev=G[0][1];
+const P=G.map((g,i)=>{if(i&&g[1]!==prev){a+=gap;prev=g[1]}const r={a,x:C+R*Math.cos(a),y:C+R*Math.sin(a)};a+=step;return r});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let es='',ns='';
+E.forEach((e,k)=>{const p=P[ix(e[0])],q=P[ix(e[1])],mx=(p.x+q.x)/2,my=(p.y+q.y)/2,cx=C+(mx-C)*.25,cy=C+(my-C)*.25;
+es+=`<path class="e" data-k="${k}" stroke="${T[e[2]][1]}" d="M${p.x.toFixed(1)},${p.y.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${q.x.toFixed(1)},${q.y.toFixed(1)}"/>`});
+G.forEach((g,i)=>{const p=P[i],deg0=deg[i],left=Math.cos(p.a)<0,rot=p.a*180/Math.PI+(left?180:0),off=6+Math.max(...deg)*3+24,tx=C+(R+off)*Math.cos(p.a),ty=C+(R+off)*Math.sin(p.a);
+const dot=deg0?`<circle cx="${p.x}" cy="${p.y}" r="${6+deg0*3}" fill="currentColor"/>`:`<circle cx="${p.x}" cy="${p.y}" r="8" fill="none" stroke="var(--mute)" stroke-width="3"/>`;
+ns+=`<g class="n${deg0?'':' lone'}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(g[0])}, ${deg0} partners" style="color:var(--ink)">${dot}<text class="lbl" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" dy="7" text-anchor="${left?'end':'start'}" transform="rotate(${rot.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})">${esc(g[0])}</text></g>`});
+svg.innerHTML=`<g id="all2">${es}${ns}</g>`;
+const all=document.getElementById('all2'),panel=document.getElementById('panel2');
+const lone=G.filter((g,i)=>!deg[i]).length,top=names.map((n,i)=>[n,deg[i]]).sort((x,y)=>y[1]-x[1]);
+document.getElementById('collabLede').textContent=`${E.length} partnerships link ${G.length-lone} groups; ${lone} groups have none on record yet.`;
+function clr(){all.querySelectorAll('.on').forEach(e=>e.classList.remove('on'))}
+function home(){locked=null;all.classList.remove('dim');clr();
+panel.innerHTML=`<h3>Hover or tap a group</h3><p class="mute">Most connected: ${top.slice(0,5).map(([n,d])=>`${esc(n)} (${d})`).join(', ')}.</p><p class="mute">No partnerships on record: ${G.filter((g,i)=>!deg[i]).map(g=>esc(g[0])).join(', ').replace(/\.$/,'')}.</p>`}
+function show(i){all.classList.add('dim');clr();all.querySelector(`.n[data-i="${i}"]`).classList.add('on');
+const mine=E.map((e,k)=>[e,k]).filter(([e])=>e[0]===names[i]||e[1]===names[i]);
+mine.forEach(([e,k])=>{all.querySelector(`.e[data-k="${k}"]`).classList.add('on');all.querySelector(`.n[data-i="${ix(e[0]===names[i]?e[1]:e[0])}"]`).classList.add('on')});
+panel.innerHTML=`<h3>${esc(names[i])}</h3>`+(mine.length?`<ol>${mine.map(([e])=>`<li>${esc(e[0]===names[i]?e[1]:e[0])} <span>· ${esc(T[e[2]][0])}: ${esc(e[3])}</span></li>`).join('')}</ol>`:`<p class="mute">No partnerships on record yet. A good group to introduce at the mixer.</p>`)}
+let locked=null;
+svg.addEventListener('mouseover',e=>{const n=e.target.closest('.n');if(n)show(+n.dataset.i)});
+svg.addEventListener('mouseleave',()=>{locked!==null?show(locked):home()});
+svg.addEventListener('click',e=>{const n=e.target.closest('.n');if(!n)return home();locked=+n.dataset.i;show(locked)});
+svg.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.n')){e.preventDefault();locked=+e.target.closest('.n').dataset.i;show(locked)}});
+home();
+}
+</script>
+</body>
+</html>
